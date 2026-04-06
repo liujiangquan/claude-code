@@ -58,18 +58,26 @@ import { ExitPlanModeV2Tool } from './tools/ExitPlanModeTool/ExitPlanModeV2Tool.
 import { TestingPermissionTool } from './tools/testing/TestingPermissionTool.js'
 import { GrepTool } from './tools/GrepTool/GrepTool.js'
 import { TungstenTool } from './tools/TungstenTool/TungstenTool.js'
-// Lazy require to break circular dependency: tools.ts -> TeamCreateTool/TeamDeleteTool -> ... -> tools.ts
-/* eslint-disable @typescript-eslint/no-require-imports */
-const getTeamCreateTool = () =>
-  require('./tools/TeamCreateTool/TeamCreateTool.js')
-    .TeamCreateTool as typeof import('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool
-const getTeamDeleteTool = () =>
-  require('./tools/TeamDeleteTool/TeamDeleteTool.js')
-    .TeamDeleteTool as typeof import('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool
-const getSendMessageTool = () =>
-  require('./tools/SendMessageTool/SendMessageTool.js')
-    .SendMessageTool as typeof import('./tools/SendMessageTool/SendMessageTool.js').SendMessageTool
-/* eslint-enable @typescript-eslint/no-require-imports */
+// Lazy import to break circular dependency: tools.ts -> TeamCreateTool/TeamDeleteTool -> ... -> tools.ts
+// Bun cannot require() async modules; use cached await import() instead.
+let _TeamCreateTool: typeof import('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool | null = null
+let _TeamDeleteTool: typeof import('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool | null = null
+let _SendMessageTool: typeof import('./tools/SendMessageTool/SendMessageTool.js').SendMessageTool | null = null
+
+export async function initLazyTools(): Promise<void> {
+  const [teamCreate, teamDelete, sendMessage] = await Promise.all([
+    import('./tools/TeamCreateTool/TeamCreateTool.js'),
+    import('./tools/TeamDeleteTool/TeamDeleteTool.js'),
+    import('./tools/SendMessageTool/SendMessageTool.js'),
+  ])
+  _TeamCreateTool = teamCreate.TeamCreateTool
+  _TeamDeleteTool = teamDelete.TeamDeleteTool
+  _SendMessageTool = sendMessage.SendMessageTool
+}
+
+const getTeamCreateTool = () => _TeamCreateTool!
+const getTeamDeleteTool = () => _TeamDeleteTool!
+const getSendMessageTool = () => _SendMessageTool!
 import { AskUserQuestionTool } from './tools/AskUserQuestionTool/AskUserQuestionTool.js'
 import { LSPTool } from './tools/LSPTool/LSPTool.js'
 import { ListMcpResourcesTool } from './tools/ListMcpResourcesTool/ListMcpResourcesTool.js'
